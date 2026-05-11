@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多 Agent 金融交易模擬器</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #131a2b;
+  --surface2: #1a2340;
+  --border: #2a3558;
+  --text: #e2e8f0;
+  --text-dim: #8892b0;
+  --green: #4ade80;
+  --green-bg: rgba(74, 222, 128, 0.1);
+  --red: #f87171;
+  --red-bg: rgba(248, 113, 113, 0.1);
+  --blue: #60a5fa;
+  --blue-bg: rgba(96, 165, 250, 0.1);
+  --yellow: #fbbf24;
+  --yellow-bg: rgba(251, 191, 36, 0.1);
+  --purple: #a78bfa;
+  --purple-bg: rgba(167, 139, 250, 0.1);
+  --cyan: #22d3ee;
+  --cyan-bg: rgba(34, 211, 238, 0.1);
+  --accent: #64ffda;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+header {
+  text-align: center;
+  padding: 30px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+header h1 {
+  font-size: 2.2rem;
+  background: linear-gradient(135deg, var(--green), var(--cyan), var(--blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+
+header p {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px;
+  text-align: center;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.stat-card .value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-family: 'Courier New', monospace;
+}
+
+.stat-card .label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-card.positive .value { color: var(--green); }
+.stat-card.negative .value { color: var(--red); }
+.stat-card.neutral .value { color: var(--blue); }
+
+.controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  background: var(--surface2);
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, var(--green), var(--cyan));
+  border: none;
+  color: #000;
+  font-weight: 600;
+}
+
+.btn.danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.btn.danger:hover {
+  background: var(--red-bg);
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 320px;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+@media (max-width: 1100px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 15px;
+  min-height: 300px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-header h3 {
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.agent-card {
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+  transition: all 0.4s;
+  cursor: pointer;
+  position: relative;
+}
+
+.agent-card:hover {
+  border-color: var(--accent);
+  transform: scale(1.05);
+}
+
+.agent-card.active {
+  border-color: var(--yellow);
+  box-shadow: 0 0 15px rgba(251, 191, 36, 0.2);
+  animation: pulse 1.5s infinite;
+}
+
+.agent-card.success {
+  border-color: var(--green);
+}
+
+.agent-card.error {
+  border-color: var(--red);
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(251, 191, 36, 0.2); }
+  50% { box-shadow: 0 0 25px rgba(251, 191, 36, 0.5); }
+}
+
+.agent-icon { font-size: 2rem; margin-bottom: 5px; }
+.agent-name { font-weight: 600; font-size: 0.85rem; }
+.agent-role { font-size: 0.7rem; color: var(--text-dim); }
+.agent-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.65rem;
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+.agent-card .agent-status.idle { background: var(--surface); color: var(--text-dim); }
+.agent-card .agent-status.active { background: var(--yellow-bg); color: var(--yellow); }
+.agent-card .agent-status.success { background: var(--green-bg); color: var(--green); }
+.agent-card .agent-status.error { background: var(--red-bg); color: var(--red); }
+
+.chart-container {
+  position: relative;
+  height: 350px;
+  background: var(--surface2);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+canvas#priceChart {
+  width: 100%;
+  height: 100%;
+}
+
+.chart-overlay {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.chart-overlay .price {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-family: 'Courier New', monospace;
+}
+
+.chart-overlay .change {
+  font-size: 0.9rem;
+  margin-left: 10px;
+}
+
+.chart-overlay .change.up { color: var(--green); }
+.chart-overlay .change.down { color: var(--red); }
+
+.trade-log {
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 5px;
+}
+
+.trade-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-family: 'Courier New', monospace;
+  background: var(--surface2);
+  border-left: 3px solid transparent;
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.trade-item.buy { border-left-color: var(--green); }
+.trade-item.sell { border-left-color: var(--red); }
+
+.trade-item .action {
+  font-weight: 700;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.trade-item.buy .action { background: var(--green-bg); color: var(--green); }
+.trade-item.sell .action { background: var(--red-bg); color: var(--red); }
+
+.trade-item .price-info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.trade-item .agent-tag {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--purple-bg);
+  color: var(--purple);
+}
+
+.portfolio-section {
+  margin-top: 15px;
+}
+
+.portfolio-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.portfolio-item:last-child { border-bottom: none; }
+
+.event-log {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.event-item {
+  font-size: 0.75rem;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(42, 53, 88, 0.3);
+  display: flex;
+  gap: 8px;
+}
+
+.event-time { color: var(--text-dim); font-family: monospace; }
+.event-msg { color: var(--text); }
+
+.config-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 15px;
+  margin-top: 15px;
+}
+
+.config-panel h3 {
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+.config-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+
+.config-row label { color: var(--text-dim); }
+
+.config-row select,
+.config-row input {
+  padding: 4px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.footer {
+  text-align: center;
+  padding: 30px 0;
+  margin-top: 30px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🤖 多 Agent 金融交易模擬器</h1>
+    <p>直觀展示多 Agent 協作系統如何執行金融交易決策</p>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-card neutral">
+      <div class="value" id="stat-capital">$100,000</div>
+      <div class="label">初始資金</div>
+    </div>
+    <div class="stat-card positive" id="card-value">
+      <div class="value" id="stat-portfolio">$100,000</div>
+      <div class="label">組合價值</div>
+    </div>
+    <div class="stat-card neutral">
+      <div class="value" id="stat-pnl">+$0</div>
+      <div class="label">損益</div>
+    </div>
+    <div class="stat-card neutral">
+      <div class="value" id="stat-trades">0</div>
+      <div class="label">交易次數</div>
+    </div>
+    <div class="stat-card neutral">
+      <div class="value" id="stat-win-rate">0%</div>
+      <div class="label">勝率</div>
+    </div>
+    <div class="stat-card neutral">
+      <div class="value" id="stat-sharpe">0.00</div>
+      <div class="label">Sharpe Ratio</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" onclick="sim.toggleSimulation()" id="btnToggle">▶ 開始模擬</button>
+    <button class="btn" onclick="sim.simulateMarketEvent()">📰 市場事件</button>
+    <button class="btn" onclick="sim.addRandomTrade()">🔄 隨機交易</button>
+    <button class="btn danger" onclick="sim.resetAll()">🔄 重置</button>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left: Agent Grid -->
+    <div class="panel">
+      <div class="panel-header">
+        <h3>🤖 交易 Agent 集群</h3>
+        <span id="agentCount" style="font-size:0.8rem;color:var(--text-dim);">6 Agents</span>
+      </div>
+      <div class="agent-grid" id="agentGrid"></div>
+    </div>
+
+    <!-- Center: Price Chart -->
+    <div class="panel">
+      <div class="panel-header">
+        <h3>📈 即時股價走勢</h3>
+        <span style="font-size:0.8rem;color:var(--text-dim);">AAPL</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="priceChart"></canvas>
+        <div class="chart-overlay">
+          <div class="price" id="currentPrice">$185.50</div>
+          <div class="change" id="priceChange">+0.00%</div>
+        </div>
+      </div>
+      <div class="portfolio-section">
+        <div class="panel-header">
+          <h3>📊 組合持倉</h3>
+        </div>
+        <div id="portfolioInfo"></div>
+      </div>
+    </div>
+
+    <!-- Right: Trade Log + Events -->
+    <div class="panel">
+      <div class="panel-header">
+        <h3>📝 交易記錄</h3>
+      </div>
+      <div class="trade-log" id="tradeLog"></div>
+
+      <div class="panel-header" style="margin-top:15px;">
+        <h3>📋 事件日誌</h3>
+      </div>
+      <div class="event-log" id="eventLog"></div>
+    </div>
+  </div>
+
+  <div class="config-panel">
+    <h3>⚙️ 系統配置</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+      <div class="config-row">
+        <label>市場波動率</label>
+        <select id="volatility" onchange="sim.setVolatility(this.value)">
+          <option value="0.005">低 (0.5%)</option>
+          <option value="0.01" selected>中 (1.0%)</option>
+          <option value="0.02">高 (2.0%)</option>
+        </select>
+      </div>
+      <div class="config-row">
+        <label>交易頻率</label>
+        <select id="frequency" onchange="sim.setFrequency(this.value)">
+          <option value="2000">慢 (2s)</option>
+          <option value="1000" selected>正常 (1s)</option>
+          <option value="500">快 (0.5s)</option>
+        </select>
+      </div>
+      <div class="config-row">
+        <label>Agent 數量</label>
+        <select id="agentCountSelect" onchange="sim.setAgentCount(this.value)">
+          <option value="3">3 Agents</option>
+          <option value="6" selected>6 Agents</option>
+          <option value="9">9 Agents</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>🎁 每日驚喜！靈感來自 GitHub Trending 上的 <a href="https://github.com/TauricResearch/TradingAgents" target="_blank">TradingAgents</a>（73.5k⭐）</p>
+    <p style="margin-top:8px;">Built with ❤️ by Hermes Agent · <a href="https://github.com/Mavisy75106/trading-agent-sim" target="_blank">GitHub</a></p>
+  </div>
+</div>
+
+<script>
+// ===== CONFIGURATION =====
+const AGENTS = [
+  { id: 'momentum', name: 'Momentum', icon: '⚡', role: '動量策略', color: '#fbbf24', winRate: 0.55, avgReturn: 0.003 },
+  { id: 'value', name: 'Value', icon: '💎', role: '價值投資', color: '#60a5fa', winRate: 0.52, avgReturn: 0.002 },
+  { id: 'meanRevert', name: 'MeanRev', icon: '🔄', role: '均值回歸', color: '#a78bfa', winRate: 0.58, avgReturn: 0.0025 },
+  { id: 'arbitrage', name: 'Arb', icon: '⚖️', role: '套利策略', color: '#22d3ee', winRate: 0.65, avgReturn: 0.0015 },
+  { id: 'sentiment', name: 'Sentiment', icon: '📡', role: '情緒分析', color: '#f472b6', winRate: 0.48, avgReturn: 0.004 },
+  { id: 'ml', name: 'ML-AI', icon: '🧠', role: '機器學習', color: '#4ade80', winRate: 0.62, avgReturn: 0.0035 },
+];
+
+// ===== SIMULATION STATE =====
+class TradingSim {
+  constructor() {
+    this.running = false;
+    this.interval = null;
+    this.capital = 100000;
+    this.initialCapital = 100000;
+    this.priceHistory = [];
+    this.currentPrice = 185.50;
+    this.openPrice = 185.50;
+    this.position = 0;
+    this.trades = [];
+    this.winTrades = 0;
+    this.volatility = 0.01;
+    this.frequency = 1000;
+    this.agents = [];
+    this.priceData = [];
+    this.maxDataPoints = 100;
+
+    this.init();
+  }
+
+  init() {
+    this.initAgents();
+    this.initChart();
+    this.updateUI();
+    this.logEvent('🎯 模擬器初始化完成');
+    this.logEvent('💡 點擊「開始模擬」啟動多 Agent 交易系統');
+  }
+
+  initAgents() {
+    const count = parseInt(document.getElementById('agentCountSelect').value) || 6;
+    const grid = document.getElementById('agentGrid');
+    grid.innerHTML = '';
+    this.agents = AGENTS.slice(0, count).map(a => ({...a, active: false, trades: 0, wins: 0, totalReturn: 0}));
+    this.renderAgents();
+    document.getElementById('agentCount').textContent = `${count} Agents`;
+  }
+
+  renderAgents() {
+    const grid = document.getElementById('agentGrid');
+    grid.innerHTML = '';
+    this.agents.forEach(agent => {
+      const card = document.createElement('div');
+      card.className = `agent-card ${agent.active ? 'active' : ''}`;
+      card.id = `agent-${agent.id}`;
+      card.innerHTML = `
+        <div class="agent-icon">${agent.icon}</div>
+        <div class="agent-name">${agent.name}</div>
+        <div class="agent-role">${agent.role}</div>
+        <div class="agent-status ${agent.active ? 'active' : 'idle'}">
+          ${agent.active ? '交易中' : '待命中'}
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  initChart() {
+    this.canvas = document.getElementById('priceChart');
+    this.ctx = this.canvas.getContext('2d');
+    this.resizeCanvas();
+    window.addEventListener('resize', () => this.resizeCanvas());
+
+    // Generate initial price history
+    this.priceData = [];
+    let price = this.openPrice;
+    for (let i = 0; i < this.maxDataPoints; i++) {
+      this.priceData.push(price);
+      price *= (1 + (Math.random() - 0.5) * this.volatility);
+    }
+    this.currentPrice = this.priceData[this.priceData.length - 1];
+  }
+
+  resizeCanvas() {
+    const container = this.canvas.parentElement;
+    this.canvas.width = container.clientWidth;
+    this.canvas.height = container.clientHeight;
+    this.drawChart();
+  }
+
+  drawChart() {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const data = this.priceData;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (data.length < 2) return;
+
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const range = max - min || 1;
+    const padding = 40;
+
+    // Draw grid
+    ctx.strokeStyle = 'rgba(42, 53, 88, 0.5)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < 5; i++) {
+      const y = padding + (h - 2 * padding) * i / 4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+
+      const price = max - (range * i / 4);
+      ctx.fillStyle = 'rgba(136, 146, 176, 0.7)';
+      ctx.font = '10px monospace';
+      ctx.fillText('$' + price.toFixed(2), 5, y - 3);
+    }
+
+    // Draw price line
+    const gradient = ctx.createLinearGradient(0, padding, 0, h - padding);
+    const isUp = data[data.length - 1] >= data[0];
+    if (isUp) {
+      gradient.addColorStop(0, 'rgba(74, 222, 128, 0.3)');
+      gradient.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    } else {
+      gradient.addColorStop(0, 'rgba(248, 113, 113, 0.3)');
+      gradient.addColorStop(1, 'rgba(248, 113, 113, 0)');
+    }
+
+    // Fill area
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = (i / (data.length - 1)) * (w - 20) + 10;
+      const y = padding + (h - 2 * padding) * (1 - (data[i] - min) / range);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo((data.length - 1) / (data.length - 1) * (w - 20) + 10, h - padding);
+    ctx.lineTo(10, h - padding);
+    ctx.closePath();
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    // Draw line
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = (i / (data.length - 1)) * (w - 20) + 10;
+      const y = padding + (h - 2 * padding) * (1 - (data[i] - min) / range);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = isUp ? '#4ade80' : '#f87171';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Draw current price dot
+    const lastX = (w - 20) + 10;
+    const lastY = padding + (h - 2 * padding) * (1 - (data[data.length - 1] - min) / range);
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = isUp ? '#4ade80' : '#f87171';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
+    ctx.strokeStyle = isUp ? 'rgba(74, 222, 128, 0.4)' : 'rgba(248, 113, 113, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  toggleSimulation() {
+    if (this.running) {
+      this.stop();
+    } else {
+      this.start();
+    }
+  }
+
+  start() {
+    this.running = true;
+    document.getElementById('btnToggle').innerHTML = '⏸ 暫停模擬';
+    document.getElementById('btnToggle').className = 'btn danger';
+    this.logEvent('🚀 模擬啟動！多 Agent 開始交易');
+    this.interval = setInterval(() => this.tick(), this.frequency);
+  }
+
+  stop() {
+    this.running = false;
+    clearInterval(this.interval);
+    document.getElementById('btnToggle').innerHTML = '▶ 開始模擬';
+    document.getElementById('btnToggle').className = 'btn primary';
+    this.logEvent('⏸ 模擬暫停');
+    // Deactivate all agents
+    this.agents.forEach(a => { a.active = false; });
+    this.renderAgents();
+  }
+
+  tick() {
+    // Update price
+    this.updatePrice();
+
+    // Agents make decisions
+    this.agents.forEach(agent => {
+      if (Math.random() < 0.3) {
+        agent.active = true;
+        this.renderAgents();
+
+        setTimeout(() => {
+          const isWin = Math.random() < agent.winRate;
+          const returnPct = agent.avgReturn * (isWin ? 1 : -1) * (0.5 + Math.random());
+          agent.totalReturn += returnPct;
+          agent.trades++;
+          if (isWin) agent.wins++;
+
+          const pnl = this.capital * returnPct;
+          this.capital += pnl;
+
+          this.addTrade(agent, returnPct >= 0 ? 'buy' : 'sell', pnl);
+          agent.active = false;
+          this.renderAgents();
+        }, 300);
+      }
+    });
+
+    this.updateUI();
+    this.drawChart();
+  }
+
+  updatePrice() {
+    const change = (Math.random() - 0.48) * this.volatility; // slight upward bias
+    this.currentPrice *= (1 + change);
+    this.priceData.push(this.currentPrice);
+    if (this.priceData.length > this.maxDataPoints) {
+      this.priceData.shift();
+    }
+  }
+
+  addTrade(agent, action, pnl) {
+    const trade = {
+      agent: agent.name,
+      agentIcon: agent.icon,
+      action: action,
+      price: this.currentPrice.toFixed(2),
+      pnl: pnl,
+      time: new Date().toLocaleTimeString('zh-TW', { hour12: false })
+    };
+    this.trades.push(trade);
+
+    const log = document.getElementById('tradeLog');
+    const el = document.createElement('div');
+    el.className = `trade-item ${action}`;
+    el.innerHTML = `
+      <span class="action">${action === 'buy' ? '買入' : '賣出'}</span>
+      <div class="price-info">
+        <span>$${trade.price}</span>
+        <span class="agent-tag">${agent.icon} ${agent.name}</span>
+      </div>
+      <span style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</span>
+    `;
+    log.prepend(el);
+
+    // Keep only last 30 trades visible
+    while (log.children.length > 30) {
+      log.removeChild(log.lastChild);
+    }
+
+    this.winTrades += pnl >= 0 ? 1 : 0;
+  }
+
+  simulateMarketEvent() {
+    const events = [
+      { msg: '📰 聯準會宣布維持利率不變', impact: 0.005 },
+      { msg: '📈 科技股財報優於預期', impact: 0.015 },
+      { msg: '📉 通膨數據高於預期', impact: -0.012 },
+      { msg: '🏢 大廠宣布股票回購計畫', impact: 0.008 },
+      { msg: '🌍 地緣政治風險升溫', impact: -0.008 },
+      { msg: '📊 就業數據強勁', impact: 0.007 },
+      { msg: '⚠️ 監管機構調查科技股', impact: -0.01 },
+      { msg: '🚀 AI 新產品發布帶動漲幅', impact: 0.018 },
+    ];
+    const event = events[Math.floor(Math.random() * events.length)];
+    this.currentPrice *= (1 + event.impact);
+    this.priceData.push(this.currentPrice);
+    if (this.priceData.length > this.maxDataPoints) this.priceData.shift();
+
+    this.logEvent(event.msg);
+    this.updateUI();
+    this.drawChart();
+  }
+
+  addRandomTrade() {
+    const agent = this.agents[Math.floor(Math.random() * this.agents.length)];
+    const action = Math.random() > 0.5 ? 'buy' : 'sell';
+    const pnl = this.capital * agent.avgReturn * (Math.random() > agent.winRate ? -1 : 1) * 0.5;
+    this.capital += pnl;
+    this.addTrade(agent, action, pnl);
+    this.updateUI();
+  }
+
+  setVolatility(v) { this.volatility = parseFloat(v); }
+  setFrequency(v) {
+    this.frequency = parseInt(v);
+    if (this.running) {
+      clearInterval(this.interval);
+      this.interval = setInterval(() => this.tick(), this.frequency);
+    }
+  }
+  setAgentCount(v) {
+    this.initAgents();
+    this.logEvent(`⚙️ Agent 數量調整為 ${v}`);
+  }
+
+  updateUI() {
+    const pnl = this.capital - this.initialCapital;
+    const pnlPct = (pnl / this.initialCapital * 100);
+
+    document.getElementById('stat-capital').textContent = `$${this.initialCapital.toLocaleString()}`;
+    document.getElementById('stat-portfolio').textContent = `$${Math.round(this.capital).toLocaleString()}`;
+    document.getElementById('stat-pnl').textContent = `${pnl >= 0 ? '+' : ''}$${Math.round(pnl).toLocaleString()}`;
+    document.getElementById('stat-pnl').style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+    document.getElementById('stat-trades').textContent = this.trades.length;
+
+    const winRate = this.trades.length > 0 ? (this.winTrades / this.trades.length * 100).toFixed(0) : 0;
+    document.getElementById('stat-win-rate').textContent = `${winRate}%`;
+
+    // Sharpe ratio approximation
+    const returns = this.trades.map(t => t.pnl / this.initialCapital);
+    const avg = returns.length > 0 ? returns.reduce((a, b) => a + b, 0) / returns.length : 0;
+    const std = returns.length > 1 ? Math.sqrt(returns.reduce((s, r) => s + (r - avg) ** 2, 0) / (returns.length - 1)) : 1;
+    const sharpe = std > 0 ? (avg / std * Math.sqrt(252)).toFixed(2) : '0.00';
+    document.getElementById('stat-sharpe').textContent = sharpe;
+
+    // Price display
+    const priceChange = ((this.currentPrice - this.openPrice) / this.openPrice * 100);
+    document.getElementById('currentPrice').textContent = `$${this.currentPrice.toFixed(2)}`;
+    const changeEl = document.getElementById('priceChange');
+    changeEl.textContent = `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%`;
+    changeEl.className = `change ${priceChange >= 0 ? 'up' : 'down'}`;
+
+    // Portfolio info
+    const portfolioEl = document.getElementById('portfolioInfo');
+    const holdings = this.agents.map(a => ({
+      name: a.name,
+      icon: a.icon,
+      trades: a.trades,
+      return: a.totalReturn,
+      winRate: a.trades > 0 ? (a.wins / a.trades * 100).toFixed(0) : 0
+    })).sort((a, b) => b.return - a.return);
+
+    portfolioEl.innerHTML = holdings.map(h => `
+      <div class="portfolio-item">
+        <span>${h.icon} ${h.name}</span>
+        <span style="color:${h.return >= 0 ? 'var(--green)' : 'var(--red)'}">${h.return >= 0 ? '+' : ''}${(h.return * 100).toFixed(2)}%</span>
+        <span style="color:var(--text-dim);font-size:0.75rem;">${h.trades}筆 | ${h.winRate}%勝率</span>
+      </div>
+    `).join('');
+  }
+
+  logEvent(msg) {
+    const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+    const log = document.getElementById('eventLog');
+    const el = document.createElement('div');
+    el.className = 'event-item';
+    el.innerHTML = `<span class="event-time">${time}</span><span class="event-msg">${msg}</span>`;
+    log.prepend(el);
+    while (log.children.length > 50) log.removeChild(log.lastChild);
+  }
+
+  resetAll() {
+    this.stop();
+    this.capital = 100000;
+    this.initialCapital = 100000;
+    this.currentPrice = 185.50;
+    this.openPrice = 185.50;
+    this.trades = [];
+    this.winTrades = 0;
+    this.priceData = [];
+    this.agents.forEach(a => { a.trades = 0; a.wins = 0; a.totalReturn = 0; });
+
+    document.getElementById('tradeLog').innerHTML = '';
+    document.getElementById('eventLog').innerHTML = '';
+
+    this.initChart();
+    this.updateUI();
+    this.drawChart();
+    this.renderAgents();
+    this.logEvent('🔄 系統已重置');
+  }
+}
+
+// Initialize
+let sim;
+document.addEventListener('DOMContentLoaded', () => {
+  sim = new TradingSim();
+});
+</script>
+</body>
+</html>
